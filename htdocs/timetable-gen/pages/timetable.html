@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Timetable - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/timetable-grid.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item active"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <div class="top-bar">
+          <div>
+            <h1>Timetable Grid</h1>
+            <p id="snapshot-label">Loading schedule...</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm" id="btn-csv"><i data-feather="download"></i> CSV</button>
+            <button class="btn btn-sm" id="btn-pdf"><i data-feather="file-text"></i> PDF</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="top-bar"
+        style="background:var(--bg-surface);padding:12px;border-radius:var(--radius-md);border:1px solid var(--border)">
+        <div style="display:flex;gap:12px;align-items:center">
+          <label class="form-label" style="margin-bottom:0">View Snapshot:</label>
+          <select id="snap-select" class="form-select" style="width:200px"></select>
+        </div>
+        <div id="active-badge"></div>
+      </div>
+
+      <div id="grid-container" class="timetable-scroll" style="margin-top:20px"></div>
+    </main>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/toast.js"></script>
+  <script src="../assets/js/timetable-grid.js"></script>
+  <script src="../assets/js/export.js"></script>
+  <script>
+    feather.replace();
+    const $ = (id) => document.getElementById(id);
+    let currentData = null;
+
+    async function load(id = null) {
+      if (!id) {
+        const sn = await API.snapshots.getAll();
+        const snapSelect = $('snap-select');
+        snapSelect.innerHTML = sn.map(s => `<option value="${s.id}">${s.label}</option>`).join('');
+        id = new URLSearchParams(window.location.search).get('snapshot') || sn[0]?.id;
+        if (!id) return;
+        snapSelect.value = id;
+      }
+
+      const [data, slots, rooms, offerings] = await Promise.all([API.snapshots.getOne(id), API.timeslots.getAll(), API.rooms.getAll(), API.offerings.getAll()]);
+      currentData = data;
+      $('snapshot-label').textContent = `${data.label} (${data.department_name})`;
+      $('active-badge').innerHTML = data.is_active == 1 ? '<span class="badge badge-success">ACTIVE VERSION</span>' : '';
+
+      TimetableGrid.render('grid-container', {
+        entries: data.entries,
+        offerings: offerings,
+        timeslots: slots,
+        rooms: rooms,
+        onUpdate: () => load(id)
+      });
+    }
+
+    $('snap-select').onchange = (e) => load(e.target.value);
+    $('btn-csv').onclick = () => Exporter.toCSV(currentData.entries, currentData.label);
+    $('btn-pdf').onclick = () => Exporter.toPDF(currentData.entries, currentData.label);
+
+    load();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item active" data-page="dashboard"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item" data-page="generate"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item" data-page="timetable"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <h1>Dashboard</h1>
+        <p>At a glance system summary</p>
+      </header>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Courses</div>
+          <div id="stat-courses" class="stat-value">...</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Instructors</div>
+          <div id="stat-instructors" class="stat-value">...</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Rooms</div>
+          <div id="stat-rooms" class="stat-value">...</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Sections</div>
+          <div id="stat-sections" class="stat-value">...</div>
+        </div>
+      </div>
+
+      <div class="top-bar">
+        <h2>Active Timetables</h2><a href="generate.html" class="btn btn-primary"><i data-feather="plus"></i> Create
+          New</a>
+      </div>
+      <div id="active-snapshots" class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+        <!-- Rendered via JS -->
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script>
+    feather.replace();
+    async function init() {
+      const check = await API.auth.check(); if (!check.authenticated) window.location.href = 'login.html';
+      const [c, i, r, s, sn] = await Promise.all([API.courses.getAll(), API.instructors.getAll(), API.rooms.getAll(), API.sections.getAll(), API.snapshots.getAll()]);
+      document.getElementById('stat-courses').textContent = c.length;
+      document.getElementById('stat-instructors').textContent = i.length;
+      document.getElementById('stat-rooms').textContent = r.length;
+      document.getElementById('stat-sections').textContent = s.length;
+
+      const active = sn.filter(x => x.is_active == 1);
+      const container = document.getElementById('active-snapshots');
+      if (active.length === 0) container.innerHTML = '<div style="color:var(--text-muted)">No active snapshots found.</div>';
+      else container.innerHTML = active.map(x => `
+            <div class="card" style="border-color:var(--accent)">
+                <div class="card-header"><span class="badge badge-accent">${x.department_name}</span><button class="btn btn-sm" onclick="location.href='timetable.html?snapshot=${x.id}'">View</button></div>
+                <div class="card-title">${x.label}</div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:8px">P${x.entry_count} sessions · Score ${x.score}</div>
+            </div>
+        `).join('');
+    }
+    init();
+    document.getElementById('logout-btn').onclick = async () => { await API.auth.logout(); location.href = 'login.html'; };
+  </script>
+</body>
+
+</html>

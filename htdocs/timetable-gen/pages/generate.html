@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Generate - TimetableGen</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+    <link rel="stylesheet" href="../assets/css/tokens.css">
+    <link rel="stylesheet" href="../assets/css/layout.css">
+    <link rel="stylesheet" href="../assets/css/components.css">
+    <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <div class="logo-mark">BCSE0455</div>
+                <div class="logo-name">TimetableGen</div>
+            </div>
+            <nav>
+                <div class="nav-section-label">Main</div>
+                <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+                <a href="generate.html" class="nav-item active"><i data-feather="zap"></i> Generate</a>
+                <a href="timetable.html" class="nav-item"><i data-feather="calendar"></i> Timetable</a>
+                <div class="nav-section-label">Data</div>
+                <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+                <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+                <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+                <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+                <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+                <div class="nav-section-label">History</div>
+                <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+            </nav>
+            <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+                        data-feather="log-out"></i> Logout</button></div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Generate Schedule</h1>
+                <p>Set parameters and run the AI solver</p>
+            </header>
+
+            <div class="card" style="max-width: 600px; margin: 0 auto;">
+                <form id="gen-form">
+                    <div class="form-group"><label class="form-label">Department</label><select id="dept"
+                            class="form-select" required></select></div>
+                    <div class="row" style="display:flex;gap:12px">
+                        <div class="form-group" style="flex:1"><label class="form-label">Semester</label><input
+                                type="number" id="sem" class="form-input" value="1" min="1" max="8" required></div>
+                        <div class="form-group" style="flex:1"><label class="form-label">Academic Year</label><input
+                                type="number" id="year" class="form-input" value="2025" required></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Snapshot Label</label><input type="text"
+                            id="label" class="form-input" placeholder="e.g. CS-4th-Sem-Fall-25" required></div>
+                    <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+                        <h4 style="margin-bottom:12px">Optimization Constraints</h4>
+                        <div class="form-group" style="display:flex;align-items:center;gap:10px">
+                            <input type="checkbox" id="morning"> <label class="form-label"
+                                style="margin-bottom:0">Prefer Morning Sessions (P1-P4)</label>
+                        </div>
+                        <div class="form-group"><label class="form-label">Max Consecutive Sessions</label><input
+                                type="range" id="consec" min="1" max="4" value="2" style="width:100%"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"
+                        style="width:100%;justify-content:center;margin-top:20px;padding:12px"><i
+                            data-feather="play"></i> Run AI Solver</button>
+                </form>
+            </div>
+
+            <div id="score-container" style="display:none;max-width:400px;margin:30px auto;text-align:center;"
+                class="animate-slide-up">
+                <div class="card" style="border-color:var(--accent)">
+                    <div style="font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px">
+                        Schedule Fitness Score</div>
+                    <div id="score-val"
+                        style="font-size:64px;font-weight:700;color:var(--accent);font-family:var(--font-mono)">...
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:20px">
+                        <button class="btn btn-primary" id="save-btn" style="flex:1">Save & View</button>
+                        <button class="btn" id="retry-btn">Try Again</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="overlay" class="generate-overlay hidden">
+        <div class="generate-overlay-card">
+            <div class="generate-spinner"></div>
+            <div class="generate-status" id="status-text">Fetching Constraints...</div>
+            <div class="generate-counter" id="counter">0</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:8px">Processing CSP Variables</div>
+        </div>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/toast.js"></script>
+    <script src="../assets/js/solver.js"></script>
+    <script>
+        feather.replace();
+        const $ = (id) => document.getElementById(id);
+        
+        API.departments.getAll().then(d => {
+            const deptSelect = $('dept');
+            deptSelect.innerHTML = d.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+        });
+
+        let lastResult = null;
+
+        $('gen-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const overlay = $('overlay');
+            overlay.classList.remove('hidden');
+            try {
+                $('status-text').textContent = 'Analyzing Requirements...';
+                const data = await API.generate.prepare({ 
+                    department_id: $('dept').value, 
+                    semester: $('sem').value, 
+                    year: $('year').value, 
+                    label: $('label').value, 
+                    options: { 
+                        morning: $('morning').checked, 
+                        consec: $('consec').value 
+                    } 
+                });
+
+                $('status-text').textContent = 'Running CSP Engine...';
+                let c = 0; const t = data.offerings.length;
+                const timer = setInterval(() => { if (c < t) { c++; $('counter').textContent = c; } else clearInterval(timer); }, 50);
+
+                await new Promise(r => setTimeout(r, 600));
+                const result = Solver.solve(data);
+                if (result.conflicts.length > 0) throw { error: result.conflicts[0] };
+
+                lastResult = { ...result, meta: data.meta };
+                overlay.classList.add('hidden');
+                $('score-container').style.display = 'block';
+                $('score-val').textContent = result.stats.score;
+            } catch (e) { overlay.classList.add('hidden'); ToastManager.error('Generation Failed', e.error || 'System error'); }
+        }
+
+        $('save-btn').onclick = async () => {
+            const saved = await API.generate.save(lastResult);
+            location.href = `timetable.html?snapshot=${saved.snapshot_id}`;
+        };
+        $('retry-btn').onclick = () => { $('score-container').style.display = 'none'; };
+        $('logout-btn').onclick = async () => { await API.auth.logout(); location.href = 'login.html'; };
+    </script>
+</body>
+
+</html>

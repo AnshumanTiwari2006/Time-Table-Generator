@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Snapshots - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <style>
+    .snapshot-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .snap-card {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .snap-card.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .snap-card:hover {
+      border-color: var(--text-muted);
+    }
+
+    .snap-meta {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item active"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <h1>Snapshots</h1>
+        <p>View and manage generated timetable versions</p>
+      </header>
+      <div id="snapshot-list" class="snapshot-list"></div>
+    </main>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/toast.js"></script>
+  <script>
+    feather.replace();
+    async function load() {
+      try {
+        const data = await API.snapshots.getAll();
+        const container = document.getElementById('snapshot-list');
+        if (data.length === 0) { container.innerHTML = '<div style="color:var(--text-muted)">No snapshots found. Go to Generate to create one.</div>'; return; }
+        container.innerHTML = data.map(s => `
+                <div class="snap-card ${s.is_active == 1 ? 'active' : ''}">
+                    <div class="snap-meta"><span>ID: #${s.id}</span><span>•</span><span>${new Date(s.created_at).toLocaleDateString()}</span></div>
+                    <div class="card-header" style="margin-bottom:8px">
+                        <div class="card-title" style="font-size:16px">${s.label}</div>
+                        <span class="badge badge-${s.score > 80 ? 'success' : 'warning'}">SCORE: ${s.score}</span>
+                    </div>
+                    <div style="font-size:13px;color:var(--text-secondary);margin-bottom:20px">
+                        ${s.department_name} • Semester ${s.semester} • Year ${s.year}<br>
+                        <span style="font-family:var(--font-mono);font-size:11px">${s.entry_count} sessions scheduled</span>
+                    </div>
+                    <div style="display:flex;gap:8px">
+                        <button class="btn btn-primary btn-sm" onclick="location.href='timetable.html?snapshot=${s.id}'">View Grid</button>
+                        ${s.is_active == 1 ? '<button class="btn btn-sm" disabled>Current Active</button>' : `<button class="btn btn-sm" onclick="activate(${s.id})">Set Active</button>`}
+                        <button class="btn btn-sm btn-danger" onclick="del(${s.id})"><i data-feather="trash-2" style="width:12px;height:12px"></i></button>
+                    </div>
+                    ${s.is_active == 1 ? '<div style="position:absolute;top:10px;right:10px;"><span class="badge badge-success">ACTIVE</span></div>' : ''}
+                </div>`).join('');
+        feather.replace();
+      } catch (e) { ToastManager.error('Load failed', e.error); }
+    }
+    async function activate(id) { await API.snapshots.activate(id); ToastManager.success('Snapshot activated'); load(); }
+    async function del(id) { if (confirm('Delete this snapshot and all its entries?')) { await API.snapshots.delete(id); ToastManager.success('Deleted'); load(); } }
+    load();
+  </script>
+</body>
+
+</html>

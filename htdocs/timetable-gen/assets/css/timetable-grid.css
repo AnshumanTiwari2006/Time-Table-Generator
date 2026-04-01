@@ -1,0 +1,88 @@
+/* Grid container */
+.timetable-scroll { overflow-x: auto; }
+.timetable-grid {
+  display: grid;
+  grid-template-columns: 70px repeat(6, minmax(140px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  min-width: 900px;
+}
+
+/* Header cells */
+.tg-header {
+  background: var(--bg-elevated);
+  padding: 10px 8px;
+  font-size: 11px; font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text-secondary); text-align: center;
+  position: sticky; top: 0; z-index: 10;
+}
+.tg-header.corner { background: var(--bg-surface); }
+
+/* Period labels */
+.tg-period {
+  background: var(--bg-elevated);
+  padding: 8px 6px;
+  font-size: 10px; font-family: var(--font-mono);
+  color: var(--text-muted); text-align: right;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+}
+.tg-period .period-num { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+
+/* Regular cells */
+.tg-cell {
+  background: var(--bg-surface);
+  padding: 8px;
+  min-height: 80px;
+  position: relative;
+  transition: background 0.1s;
+}
+.tg-cell.empty {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-size: 11px;
+}
+.tg-cell.empty.drag-over { background: var(--accent-dim); outline: 2px dashed var(--accent); }
+.tg-cell.has-entry { cursor: grab; }
+.tg-cell.dragging { opacity: 0.5; }
+.tg-cell.conflict-highlight { background: rgba(248,81,73,0.2) !important; }
+
+/* Entry UI */
+.tg-entry {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.tg-entry-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.tg-entry-code { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--accent); }
+.tg-entry-room { font-family: var(--font-mono); font-size: 9px; background: var(--bg-elevated); color: var(--text-secondary); padding: 1px 5px; border-radius: var(--radius-pill); }
+.tg-entry-name { font-size: 11px; font-weight: 500; color: var(--text-primary); }
+.tg-entry-instructor { font-size: 11px; color: var(--text-secondary); }
+.tg-entry-section { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+
+/* Tooltip */
+.tg-tooltip {
+  position: absolute; z-index: 50;
+  bottom: calc(100% + 6px); left: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px; min-width: 200px;
+  font-size: 12px; pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  display: none;
+}
+.tg-cell:hover .tg-tooltip { display: block; }
+.tg-tooltip-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+
+/* Availability Matrix */
+.avail-matrix { display: grid; grid-template-columns: 80px repeat(6, 1fr); gap: 3px; }
+.avail-cell {
+  height: 36px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: rgba(63,185,80,0.15); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--color-success);
+}
+.avail-cell.blocked { background: rgba(248,81,73,0.15); color: var(--color-danger); }

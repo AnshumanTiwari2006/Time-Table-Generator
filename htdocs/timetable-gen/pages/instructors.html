@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Instructors - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/timetable-grid.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item active"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <div class="top-bar">
+          <h1>Instructors</h1><button class="btn btn-primary" id="add-btn"><i data-feather="plus"></i> Add
+            Instructor</button>
+        </div>
+      </header>
+      <div id="table-container"></div>
+    </main>
+  </div>
+
+  <div class="modal-overlay hidden" id="modal">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3>Add Instructor</h3><button class="btn btn-sm" id="close-modal">✕</button>
+      </div>
+      <form id="instructor-form">
+        <input type="hidden" id="instructor-id">
+        <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="name"
+            class="form-input" required></div>
+        <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="email"
+            class="form-input" required></div>
+        <div class="row" style="display:flex;gap:12px">
+          <div class="form-group" style="flex:1"><label class="form-label">Department</label><select id="dept"
+              class="form-select" required></select></div>
+          <div class="form-group" style="flex:1"><label class="form-label">Max Hrs/Wk</label><input type="number"
+              id="max_hours" class="form-input" value="20" required></div>
+        </div>
+
+        <div id="avail-section" style="display:none">
+          <label class="form-label" style="margin-top:12px;display:block">Availability Matrix <span
+              style="font-weight:400;color:var(--text-muted)">(Click to block/unblock)</span></label>
+          <div id="avail-matrix-container"
+            style="background:var(--bg-base);padding:12px;border-radius:var(--radius-md);margin-top:8px"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:20px">Save Instructor</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/toast.js"></script>
+  <script src="../assets/js/data-table.js"></script>
+  <script>
+    feather.replace();
+    const $ = (id) => document.getElementById(id);
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    let currentTimeslots = [];
+
+    const table = new DataTable({
+      containerId: 'table-container',
+      pageSize: 15,
+      columns: [{ key: 'name', label: 'Name' }, { key: 'email', label: 'Email' }, { key: 'department_name', label: 'Department' }, { key: 'max_hours_per_week', label: 'Max Hrs' }, { key: 'availability_count', label: 'Avail' }, { key: 'actions', label: 'Actions' }],
+      rowRenderer: (r) => `
+        <tr>
+          <td><div style="font-weight:600">${r.name}</div></td>
+          <td style="color:var(--text-secondary)">${r.email}</td>
+          <td><span class="badge badge-neutral">${r.department_name}</span></td>
+          <td>${r.max_hours_per_week}h</td>
+          <td><span class="badge badge-success">${r.availability_count}/48</span></td>
+          <td><div style="display:flex;gap:4px"><button class="btn btn-sm" data-edit="${r.id}">Edit</button><button class="btn btn-sm btn-danger" data-delete="${r.id}">Delete</button></div></td>
+        </tr>`,
+      onEdit: (id) => openModal(id),
+      onDelete: async (id) => { try { await API.instructors.delete(id); ToastManager.success('Instructor removed'); load(); } catch (e) { ToastManager.error('Error', e.error); } }
+    });
+
+    async function load() {
+      const [insts, depts, slots] = await Promise.all([API.instructors.getAll(), API.departments.getAll(), API.timeslots.getAll()]);
+      table.load(insts);
+      currentTimeslots = slots;
+      $('dept').innerHTML = depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+    }
+
+    async function openModal(id = null) {
+      const modal = $('modal');
+      modal.classList.remove('hidden');
+      if (id) {
+        const i = table.data.find(x => x.id == id);
+        $('instructor-id').value = i.id;
+        $('name').value = i.name; $('email').value = i.email; $('dept').value = i.department_id; $('max_hours').value = i.max_hours_per_week;
+        modal.querySelector('h3').textContent = 'Edit Instructor';
+        await renderAvail(id);
+        $('avail-section').style.display = 'block';
+      } else {
+        $('instructor-form').reset();
+        $('instructor-id').value = '';
+        modal.querySelector('h3').textContent = 'Add Instructor';
+        $('avail-section').style.display = 'none';
+      }
+    }
+
+    async function renderAvail(instructor_id) {
+      const avail = await API.instructors.getAvailability(instructor_id);
+      const container = $('avail-matrix-container');
+      let html = '<div class="avail-matrix"><div class="avail-header"></div>' + DAYS.map(d => `<div class="avail-header">${d}</div>`).join('');
+      for (let p = 1; p <= 8; p++) {
+        html += `<div class="avail-header" style="text-align:right;padding-right:8px">P${p}</div>`;
+        DAYS.forEach((d, idx) => {
+          const ts = currentTimeslots.find(t => t.day.startsWith(d) && t.period == p);
+          const a = avail.find(x => x.timeslot_id == ts?.id);
+          const isAvail = a ? a.is_available == 1 : true;
+          html += `<div class="avail-cell ${isAvail ? '' : 'blocked'}" data-ts-id="${ts?.id}" onclick="this.classList.toggle('blocked')">${isAvail ? 'OK' : 'OFF'}</div>`;
+        });
+      }
+      container.innerHTML = html + '</div>';
+    }
+
+    $('instructor-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const instId = $('instructor-id').value;
+      const data = {
+        name: $('name').value,
+        email: $('email').value,
+        department_id: $('dept').value,
+        max_hours_per_week: $('max_hours').value
+      };
+      try {
+        if (instId) {
+          await API.instructors.update(instId, data);
+          const slots = Array.from(document.querySelectorAll('.avail-cell')).map(c => ({ timeslot_id: parseInt(c.dataset.tsId), is_available: c.classList.contains('blocked') ? 0 : 1 }));
+          await API.instructors.saveAvailability(instId, slots);
+        } else { await API.instructors.create(data); }
+        ToastManager.success('Instructor saved'); load(); $('modal').classList.add('hidden');
+      } catch (e) { ToastManager.error('Update failed', e.error); }
+    };
+
+    $('add-btn').onclick = () => openModal();
+    $('close-modal').onclick = () => $('modal').classList.add('hidden');
+    load();
+  </script>
+</body>
+
+</html>

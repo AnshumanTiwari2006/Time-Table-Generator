@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Rooms - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item active"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <div class="top-bar">
+          <h1>Rooms</h1><button class="btn btn-primary" id="add-btn"><i data-feather="plus"></i> Add Room</button>
+        </div>
+      </header>
+      <div id="table-container"></div>
+    </main>
+  </div>
+
+  <div class="modal-overlay hidden" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Add Room</h3><button class="btn btn-sm" id="close-modal">✕</button>
+      </div>
+      <form id="room-form">
+        <input type="hidden" id="room-id">
+        <div class="form-group"><label class="form-label">Room Name</label><input type="text" id="name"
+            class="form-input" required></div>
+        <div class="form-group"><label class="form-label">Capacity</label><input type="number" id="capacity"
+            class="form-input" required></div>
+        <div class="form-group"><label class="form-label">Type</label><select id="type" class="form-select" required>
+            <option value="lecture">Lecture Hall</option>
+            <option value="lab">Computer Lab</option>
+            <option value="seminar">Seminar Room</option>
+          </select></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:12px">Save Room</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/toast.js"></script>
+  <script src="../assets/js/data-table.js"></script>
+  <script>
+    feather.replace();
+    const $ = (id) => document.getElementById(id);
+    const table = new DataTable({
+      containerId: 'table-container',
+      columns: [{ key: 'name', label: 'Name' }, { key: 'capacity', label: 'Capacity' }, { key: 'type', label: 'Type' }, { key: 'actions', label: 'Actions' }],
+      rowRenderer: (r) => `
+        <tr>
+          <td><div style="font-weight:600">${r.name}</div></td>
+          <td>${r.capacity}</td>
+          <td><span class="badge badge-accent">${r.type.toUpperCase()}</span></td>
+          <td><div style="display:flex;gap:4px"><button class="btn btn-sm" data-edit="${r.id}">Edit</button><button class="btn btn-sm btn-danger" data-delete="${r.id}">Delete</button></div></td>
+        </tr>`,
+      onEdit: (id) => openModal(id),
+      onDelete: async (id) => { try { await API.rooms.delete(id); ToastManager.success('Room deleted'); load(); } catch (e) { ToastManager.error('Error', e.error); } }
+    });
+
+    async function load() { const d = await API.rooms.getAll(); table.load(d); }
+    async function openModal(id = null) {
+      const modal = $('modal');
+      modal.classList.remove('hidden');
+      if (id) {
+        const r = table.data.find(x => x.id == id);
+        $('room-id').value = r.id;
+        $('name').value = r.name; $('capacity').value = r.capacity; $('type').value = r.type;
+        modal.querySelector('h3').textContent = 'Edit Room';
+      } else { $('room-form').reset(); $('room-id').value = ''; modal.querySelector('h3').textContent = 'Add Room'; }
+    }
+    $('room-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const data = { name: $('name').value, capacity: $('capacity').value, type: $('type').value };
+      const id = $('room-id').value;
+      try { if (id) await API.rooms.update(id, data); else await API.rooms.create(data); load(); $('modal').classList.add('hidden'); ToastManager.success('Saved'); } catch (e) { ToastManager.error('Error', e.error); }
+    };
+    $('add-btn').onclick = () => openModal();
+    $('close-modal').onclick = () => $('modal').classList.add('hidden');
+    load();
+  </script>
+</body>
+
+</html>

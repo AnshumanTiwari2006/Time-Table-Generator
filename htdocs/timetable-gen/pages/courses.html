@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Courses - TimetableGen</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.2/feather.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark">BCSE0455</div>
+        <div class="logo-name">TimetableGen</div>
+      </div>
+      <nav>
+        <div class="nav-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><i data-feather="grid"></i> Dashboard</a>
+        <a href="generate.html" class="nav-item"><i data-feather="zap"></i> Generate</a>
+        <a href="timetable.html" class="nav-item"><i data-feather="calendar"></i> Timetable</a>
+        <div class="nav-section-label">Data</div>
+        <a href="courses.html" class="nav-item active"><i data-feather="book-open"></i> Courses</a>
+        <a href="instructors.html" class="nav-item"><i data-feather="users"></i> Instructors</a>
+        <a href="rooms.html" class="nav-item"><i data-feather="home"></i> Rooms</a>
+        <a href="sections.html" class="nav-item"><i data-feather="layers"></i> Sections</a>
+        <a href="offerings.html" class="nav-item"><i data-feather="check-circle"></i> Offerings</a>
+        <div class="nav-section-label">History</div>
+        <a href="snapshots.html" class="nav-item"><i data-feather="archive"></i> Snapshots</a>
+      </nav>
+      <div class="sidebar-footer"><button class="btn btn-sm" id="logout-btn" style="width:100%"><i
+            data-feather="log-out"></i> Logout</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <div class="top-bar">
+          <h1>Courses</h1><button class="btn btn-primary" id="add-btn"><i data-feather="plus"></i> Add Course</button>
+        </div>
+      </header>
+      <div id="table-container"></div>
+    </main>
+  </div>
+
+  <div class="modal-overlay hidden" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Add Course</h3><button class="btn btn-sm" id="close-modal">✕</button>
+      </div>
+      <form id="course-form">
+        <input type="hidden" id="course-id">
+        <div class="form-group"><label class="form-label">Code</label><input type="text" id="code" class="form-input"
+            required></div>
+        <div class="form-group"><label class="form-label">Name</label><input type="text" id="name" class="form-input"
+            required></div>
+        <div class="form-group"><label class="form-label">Department</label><select id="dept" class="form-select"
+            required></select></div>
+        <div class="row" style="display:flex;gap:12px">
+          <div class="form-group" style="flex:1"><label class="form-label">Credits</label><input type="number"
+              id="credits" class="form-input" value="3" required></div>
+          <div class="form-group" style="flex:1"><label class="form-label">Sessions/Week</label><input type="number"
+              id="sessions" class="form-input" value="3" required></div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:12px">Save Course</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/toast.js"></script>
+  <script src="../assets/js/data-table.js"></script>
+  <script>
+    feather.replace();
+    const $ = (id) => document.getElementById(id);
+
+    const table = new DataTable({
+      containerId: 'table-container',
+      columns: [
+        { key: 'code', label: 'Code' },
+        { key: 'name', label: 'Name' },
+        { key: 'department_name', label: 'Department' },
+        { key: 'credits', label: 'Cr' },
+        { key: 'sessions_per_week', label: 'Ses/Wk' },
+        { key: 'actions', label: 'Actions' }
+      ],
+      rowRenderer: (r) => `
+        <tr>
+          <td><code style="color:var(--accent)">${r.code}</code></td>
+          <td>${r.name}</td>
+          <td><span class="badge badge-neutral">${r.department_name}</span></td>
+          <td>${r.credits}</td>
+          <td>${r.sessions_per_week}</td>
+          <td><div style="display:flex;gap:4px"><button class="btn btn-sm" data-edit="${r.id}">Edit</button><button class="btn btn-sm btn-danger" data-delete="${r.id}">Delete</button></div></td>
+        </tr>`,
+      onEdit: (id) => openModal(id),
+      onDelete: async (id) => { try { await API.courses.delete(id); ToastManager.success('Course deleted'); load(); } catch (e) { ToastManager.error('Error', e.error); } }
+    });
+
+    async function load() {
+      const data = await API.courses.getAll(); table.load(data);
+      const depts = await API.departments.getAll();
+      $('dept').innerHTML = depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+    }
+
+    $('add-btn').onclick = () => openModal();
+    $('close-modal').onclick = () => $('modal').classList.add('hidden');
+
+    async function openModal(id = null) {
+      const modal = $('modal');
+      const courseForm = $('course-form');
+      const courseId = $('course-id');
+      const code = $('code');
+      const name = $('name');
+      const dept = $('dept');
+      const credits = $('credits');
+      const sessions = $('sessions');
+
+      if (id) {
+        const c = table.data.find(x => x.id == id);
+        courseId.value = c.id;
+        code.value = c.code; name.value = c.name; dept.value = c.department_id; credits.value = c.credits; sessions.value = c.sessions_per_week;
+        modal.querySelector('h3').textContent = 'Edit Course';
+      } else {
+        courseForm.reset();
+        courseId.value = '';
+        modal.querySelector('h3').textContent = 'Add Course';
+      }
+      modal.classList.remove('hidden');
+    }
+
+    $('course-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const data = {
+        code: $('code').value,
+        name: $('name').value,
+        department_id: $('dept').value,
+        credits: $('credits').value,
+        sessions_per_week: $('sessions').value
+      };
+      const id = $('course-id').value;
+      try {
+        if (id) await API.courses.update(id, data); else await API.courses.create(data);
+        ToastManager.success('Success', id ? 'Course updated' : 'Course created');
+        $('modal').classList.add('hidden');
+        load();
+      } catch (e) { ToastManager.error('Error', e.error); }
+    };
+
+    load();
+  </script>
+</body>
+
+</html>
